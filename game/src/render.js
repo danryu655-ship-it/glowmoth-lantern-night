@@ -834,6 +834,300 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
+  // v1.9.10 preview — Ratu Laba-laba baru. The old queen was a flat SVG
+  // clipped inside a circle, so her legs were cut off and she read as a
+  // badge instead of a boss. She is now drawn procedurally at full
+  // silhouette: animated jointed legs, a segmented abdomen, armoured
+  // cephalothorax, crown, eight ruby eyes and dripping fangs, hanging
+  // in her own silk web. Visual only — hitbox/behaviour unchanged.
+  function drawSpiderQueen(boss, time) {
+    const sway = Math.sin(time * 1.15 + boss.phase) * 4;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.1 + boss.phase);
+
+    // Silk web behind her: radial threads + sagging concentric rings,
+    // with dew beads catching the light.
+    ctx.save();
+    ctx.translate(sway * 0.35, Math.sin(time * 0.8 + boss.phase) * 2);
+    ctx.strokeStyle = 'rgba(216, 180, 254, 0.20)';
+    ctx.lineWidth = 1;
+    for (let spoke = 0; spoke < 12; spoke += 1) {
+      const angle = (spoke / 12) * Math.PI * 2 + 0.18;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(angle) * 34, Math.sin(angle) * 28);
+      ctx.lineTo(Math.cos(angle) * 178, Math.sin(angle) * 142);
+      ctx.stroke();
+    }
+    for (const ring of [58, 92, 128, 164]) {
+      ctx.strokeStyle = `rgba(192, 132, 252, ${0.16 - ring / 1400})`;
+      ctx.beginPath();
+      for (let point = 0; point <= 24; point += 1) {
+        const angle = (point / 24) * Math.PI * 2 + 0.18;
+        const sag = 1 - 0.045 * Math.abs(Math.sin(angle * 6));
+        const x = Math.cos(angle) * ring * sag;
+        const y = Math.sin(angle) * ring * 0.8 * sag;
+        if (point === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(232, 222, 255, 0.55)';
+    for (let bead = 0; bead < 18; bead += 1) {
+      const angle = bead * 2.39996;
+      const radius = 62 + (bead % 5) * 24;
+      const twinkle = 0.45 + 0.55 * Math.abs(Math.sin(time * 1.7 + bead * 1.31));
+      ctx.globalAlpha = twinkle;
+      ctx.beginPath();
+      ctx.arc(Math.cos(angle) * radius, Math.sin(angle) * radius * 0.8, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    // Eight jointed legs. Each leg walks in place with its own phase;
+    // segments taper toward the claw and carry a violet rim highlight
+    // so the chitin reads glossy instead of flat black.
+    const legPoses = [
+      { hip: [-24, -34], knee: [-88, -92], ankle: [-142, -66], foot: [-158, -6] },
+      { hip: [-30, -14], knee: [-104, -42], ankle: [-152, 2], foot: [-160, 58] },
+      { hip: [-30, 10], knee: [-100, 28], ankle: [-140, 78], foot: [-138, 128] },
+      { hip: [-22, 34], knee: [-76, 82], ankle: [-104, 126], foot: [-92, 168] },
+    ];
+    for (const side of [-1, 1]) {
+      legPoses.forEach((leg, index) => {
+        const step = Math.sin(time * 2.35 + boss.phase + index * 1.65 + (side > 0 ? Math.PI : 0));
+        const lift = Math.max(0, step) * 7;
+        const points = [
+          [leg.hip[0] * side, leg.hip[1]],
+          [leg.knee[0] * side, leg.knee[1] - lift],
+          [(leg.ankle[0] + step * 5) * side, leg.ankle[1] - lift * 0.45],
+          [(leg.foot[0] + step * 8) * side, leg.foot[1] - lift * 0.18],
+        ];
+        const widths = [13, 9.5, 6];
+        for (let segment = 0; segment < 3; segment += 1) {
+          ctx.strokeStyle = '#150a26';
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = widths[segment];
+          ctx.beginPath();
+          ctx.moveTo(points[segment][0], points[segment][1]);
+          ctx.lineTo(points[segment + 1][0], points[segment + 1][1]);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(192, 132, 252, 0.42)';
+          ctx.lineWidth = Math.max(1.2, widths[segment] * 0.22);
+          ctx.beginPath();
+          ctx.moveTo(points[segment][0], points[segment][1] - widths[segment] * 0.24);
+          ctx.lineTo(points[segment + 1][0], points[segment + 1][1] - widths[segment] * 0.24);
+          ctx.stroke();
+        }
+        // Glowing joint + claw.
+        for (const joint of [points[1], points[2]]) {
+          ctx.fillStyle = '#2a1450';
+          ctx.beginPath();
+          ctx.arc(joint[0], joint[1], 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(216, 180, 254, ${0.55 + pulse * 0.3})`;
+          ctx.beginPath();
+          ctx.arc(joint[0] - 1.5, joint[1] - 1.5, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = '#e9d5ff';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(points[3][0], points[3][1]);
+        ctx.lineTo(points[3][0] + side * 7, points[3][1] + 9);
+        ctx.stroke();
+      });
+    }
+
+    // Segmented abdomen: glossy obsidian-violet, banded plates and a
+    // glowing royal sigil down the centre.
+    const abdomen = ctx.createRadialGradient(-18, 28, 8, 0, 62, 92);
+    abdomen.addColorStop(0, '#4c1d95');
+    abdomen.addColorStop(0.42, '#24103f');
+    abdomen.addColorStop(0.82, '#0d0518');
+    abdomen.addColorStop(1, '#05020a');
+    ctx.fillStyle = abdomen;
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.72)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.bezierCurveTo(48, 2, 58, 48, 42, 92);
+    ctx.bezierCurveTo(30, 126, 12, 140, 0, 142);
+    ctx.bezierCurveTo(-12, 140, -30, 126, -42, 92);
+    ctx.bezierCurveTo(-58, 48, -48, 2, 0, -6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.save();
+    ctx.clip();
+    for (let band = 0; band < 5; band += 1) {
+      const y = 24 + band * 24;
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(0, y, 52 - band * 3, 17, 0, Math.PI * 0.12, Math.PI * 0.88);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(216, 180, 254, 0.20)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(0, y + 4, 52 - band * 3, 17, 0, Math.PI * 0.12, Math.PI * 0.88);
+      ctx.stroke();
+    }
+    const abdomenSheen = ctx.createLinearGradient(-52, 0, 30, 130);
+    abdomenSheen.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+    abdomenSheen.addColorStop(0.38, 'rgba(255, 255, 255, 0)');
+    abdomenSheen.addColorStop(1, 'rgba(0, 0, 0, 0.28)');
+    ctx.fillStyle = abdomenSheen;
+    ctx.fillRect(-60, -10, 120, 155);
+    ctx.restore();
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = `rgba(232, 121, 249, ${0.55 + pulse * 0.35})`;
+    ctx.beginPath();
+    ctx.moveTo(0, 34);
+    ctx.lineTo(13, 56);
+    ctx.lineTo(0, 72);
+    ctx.lineTo(-13, 56);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 94, 7, 0, Math.PI * 2);
+    ctx.arc(-13, 114, 4, 0, Math.PI * 2);
+    ctx.arc(13, 114, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Armoured cephalothorax with crown spikes and a forehead jewel.
+    const thorax = ctx.createRadialGradient(-14, -52, 6, 0, -24, 72);
+    thorax.addColorStop(0, '#5b21b6');
+    thorax.addColorStop(0.45, '#2a1450');
+    thorax.addColorStop(1, '#0a0514');
+    ctx.fillStyle = '#381c5a';
+    ctx.strokeStyle = 'rgba(216, 180, 254, 0.8)';
+    ctx.lineWidth = 2;
+    for (const spike of [[-34, -58, -52, -96, -18, -70], [-12, -72, -14, -112, 2, -76], [12, -72, 16, -110, 28, -70], [34, -58, 54, -92, 44, -52]]) {
+      ctx.beginPath();
+      ctx.moveTo(spike[0], spike[1]);
+      ctx.lineTo(spike[2], spike[3]);
+      ctx.lineTo(spike[4], spike[5]);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = thorax;
+    ctx.strokeStyle = 'rgba(216, 180, 254, 0.9)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -78);
+    ctx.bezierCurveTo(38, -74, 50, -42, 42, -8);
+    ctx.bezierCurveTo(36, 18, 18, 30, 0, 30);
+    ctx.bezierCurveTo(-18, 30, -36, 18, -42, -8);
+    ctx.bezierCurveTo(-50, -42, -38, -74, 0, -78);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(216, 180, 254, 0.28)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-34, -38);
+    ctx.quadraticCurveTo(0, -22, 34, -38);
+    ctx.moveTo(-30, -6);
+    ctx.quadraticCurveTo(0, 8, 30, -6);
+    ctx.stroke();
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = `rgba(232, 121, 249, ${0.7 + pulse * 0.3})`;
+    ctx.beginPath();
+    ctx.moveTo(0, -72);
+    ctx.lineTo(8, -58);
+    ctx.lineTo(0, -46);
+    ctx.lineTo(-8, -58);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Eight ruby eyes under angry brow ridges.
+    ctx.strokeStyle = '#0a0514';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(-30, -42);
+    ctx.lineTo(-7, -34);
+    ctx.moveTo(30, -42);
+    ctx.lineTo(7, -34);
+    ctx.stroke();
+    const eyes = [
+      [-14, -26, 7.5, 10.5], [14, -26, 7.5, 10.5],
+      [-28, -30, 4.6, 5.6], [28, -30, 4.6, 5.6],
+      [-25, -14, 3.6, 4.4], [25, -14, 3.6, 4.4],
+      [-8, -11, 3.2, 4], [8, -11, 3.2, 4],
+    ];
+    for (const [x, y, rx, ry] of eyes) {
+      const eye = ctx.createRadialGradient(x - rx * 0.3, y - ry * 0.35, 0.5, x, y, ry);
+      eye.addColorStop(0, '#fecdd3');
+      eye.addColorStop(0.32, '#f43f5e');
+      eye.addColorStop(1, '#881337');
+      ctx.fillStyle = eye;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, x < 0 ? -0.14 : 0.14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#16030a';
+      ctx.beginPath();
+      ctx.ellipse(x, y + 1, rx * 0.34, ry * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.beginPath();
+      ctx.arc(x - rx * 0.32, y - ry * 0.38, Math.max(1, rx * 0.22), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Pedipalps + curved ivory fangs with venom beads.
+    for (const side of [-1, 1]) {
+      const palpWave = Math.sin(time * 3.1 + boss.phase + (side > 0 ? 1.4 : 0)) * 3;
+      ctx.strokeStyle = '#1d0b36';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(side * 24, 8);
+      ctx.quadraticCurveTo(side * 42, 22 + palpWave, side * 34, 42 + palpWave);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(216, 180, 254, 0.5)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(side * 24, 5);
+      ctx.quadraticCurveTo(side * 42, 19 + palpWave, side * 34, 39 + palpWave);
+      ctx.stroke();
+
+      const fang = ctx.createLinearGradient(side * 10, 8, side * 24, 52);
+      fang.addColorStop(0, '#ffffff');
+      fang.addColorStop(0.65, '#e9d5ff');
+      fang.addColorStop(1, '#a855f7');
+      ctx.fillStyle = fang;
+      ctx.strokeStyle = 'rgba(88, 28, 135, 0.75)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(side * 7, 10);
+      ctx.quadraticCurveTo(side * 22, 22, side * 25, 50);
+      ctx.quadraticCurveTo(side * 14, 38, side * 13, 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      const drip = (time * 0.55 + (side > 0 ? 0.45 : 0)) % 1;
+      ctx.fillStyle = `rgba(192, 132, 252, ${0.85 - drip * 0.55})`;
+      ctx.beginPath();
+      ctx.ellipse(side * 25, 54 + drip * 18, 2.6 - drip * 0.7, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (boss.flash > 0) {
+      ctx.globalAlpha = boss.flash * 0.42;
+      ctx.fillStyle = '#ffd54f';
+      ctx.beginPath();
+      ctx.ellipse(0, 18, 92, 118, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
   function drawBoss(boss, state, time) {
     // One HP segment per lantern left to light.
     const hp = Math.max(0, LANTERN.count - state.litCount);
@@ -843,7 +1137,7 @@ export function createRenderer(canvas) {
     // 3px bob moved, so it read as stiff. It now sways and its aura
     // breathes; the HP bar below stays level (drawn outside the sway).
     ctx.save();
-    ctx.rotate(Math.sin(time * 0.9 + boss.phase) * 0.12);
+    ctx.rotate(Math.sin(time * 0.9 + boss.phase) * (boss.kind === 'ratu' ? 0.045 : 0.12));
     // ANDROID BUILD ONLY (v1.6.2) — round 2: a scale pulse reads even on a
     // circle (rotation alone is invisible on a round portrait).
     const breathe = 1 + 0.04 * Math.sin(time * 2 + boss.phase);
@@ -859,11 +1153,16 @@ export function createRenderer(canvas) {
     // circle, like the character portraits (Ø220, as in the approved
     // preview). The vector shadow below stays as the fallback until the
     // image loads. Hitbox and behaviour are unchanged.
-    // ANDROID BUILD ONLY (v1.6.0) — the Spider Queen wears her own portrait.
-    const bossImg = boss.kind === 'ratu' ? portraits.bossRatu : portraits.darkPekat;
-    const bossPortrait = portraitReady(bossImg);
-    if (bossPortrait) {
-      drawPortrait(bossImg, 0, 0, 220, boss.kind === 'ratu' ? 'rgba(192, 132, 252, 0.30)' : 'rgba(128, 60, 220, 0.30)', boss.kind === 'ratu' ? 'rgba(216, 180, 254, 0.95)' : 'rgba(169, 139, 255, 0.95)');
+    // v1.9.10 preview — the Spider Queen is no longer clipped into the
+    // portrait circle; drawSpiderQueen gives her the full animated
+    // silhouette. Dark Pekat keeps the user's circular artwork.
+    const isRatu = boss.kind === 'ratu';
+    const bossImg = portraits.darkPekat;
+    const bossPortrait = !isRatu && portraitReady(bossImg);
+    if (isRatu) {
+      drawSpiderQueen(boss, time);
+    } else if (bossPortrait) {
+      drawPortrait(bossImg, 0, 0, 220, 'rgba(128, 60, 220, 0.30)', 'rgba(169, 139, 255, 0.95)');
       if (boss.flash > 0) {
         ctx.globalAlpha = boss.flash * 0.5;
         ctx.fillStyle = '#ffd54f';
@@ -934,7 +1233,7 @@ export function createRenderer(canvas) {
     // HP bar under the boss (below the portrait when it is shown).
     const barW = 110;
     const barX = -barW / 2;
-    const barY = (bossPortrait ? 110 : boss.r) + 16;
+    const barY = (isRatu ? 150 : bossPortrait ? 110 : boss.r) + 16;
     ctx.fillStyle = 'rgba(7, 14, 27, 0.7)';
     ctx.fillRect(barX - 3, barY - 3, barW + 6, 12);
     for (let index = 0; index < LANTERN.count; index += 1) {
