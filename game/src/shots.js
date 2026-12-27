@@ -125,6 +125,32 @@ export function stageShot(name, world, best) {
     return { screen: SCREEN_SKINS, best, skin: 'golden' };
   }
 
+  // v1.9.10 preview — night 10: Dark Pekat full silhouette, two
+  // lanterns lit, Lumi/Lulu/Koko flying with Luma.
+  if (name === 'boss10') {
+    state.night = 10;
+    state.score = 9200;
+    state.lives = 5;
+    state.maxLives = 5;
+    state.progress = 2;
+    state.motesCollected = 160;
+    state.lumi = true;
+    state.lumiPos = { x: 700, y: 300, color: 'lumi', flap: 2 };
+    state.lulu = true;
+    state.luluPos = { x: 800, y: 300, color: 'lulu', flap: 2 };
+    state.koko = true;
+    state.kokoPos = { x: 620, y: 340, color: 'koko', flap: 2 };
+    state.boss = { kind: 'pekat', x: 640, y: 168, r: 55, phase: 0.5, flash: 0, stun: 0, vx: 0, vy: 0 };
+    lightLanterns(state, 2);
+    state.hazards = [
+      { kind: 'shade', x: 300, y: 420, vx: 24, vy: -8, r: 21, speed: 84, phase: 0.8, age: 4, stun: 0, mode: 'hunt', angle: 0 },
+    ];
+    state.dew = null;
+    state.player.invuln = 1.2;
+    state.particles = [];
+    return { screen: SCREEN_PLAY, best };
+  }
+
   // ANDROID BUILD ONLY (v1.6.0) — night 20: the Spider Queen in her
   // obsidian nest, two lanterns lit, Koko and Zephyr flying with Luma.
   if (name === 'queen') {

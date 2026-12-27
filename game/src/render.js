@@ -1128,6 +1128,321 @@ export function createRenderer(canvas) {
     }
   }
 
+  // v1.9.10 preview — Dark Pekat, bos malam 10/30/50, gets the same
+  // full-silhouette treatment as the Spider Queen. His painted artwork
+  // stays on dawn/cutscene cards; in play he is now the armoured shadow
+  // moth himself: flapping torn wings, flowing cape, clawed arms,
+  // dripping darkness, horned mask and a grinning violet-eyed face.
+  // Visual only — hitbox/behaviour unchanged.
+  function drawDarkPekat(boss, time) {
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.3 + boss.phase);
+    const flap = Math.sin(time * 2.6 + boss.phase);
+
+    // Orbiting shadow shards and smoke motes.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let shard = 0; shard < 14; shard += 1) {
+      const angle = time * 0.35 + shard * 2.39996;
+      const radius = 118 + (shard % 4) * 18;
+      const x = Math.cos(angle) * radius;
+      const y = Math.sin(angle) * radius * 0.72 + 12;
+      ctx.globalAlpha = 0.25 + 0.45 * Math.abs(Math.sin(time * 1.4 + shard));
+      ctx.fillStyle = shard % 3 ? '#a855f7' : '#e9d5ff';
+      ctx.beginPath();
+      ctx.moveTo(x, y - 5);
+      ctx.lineTo(x + 3.5, y + 3);
+      ctx.lineTo(x - 3.5, y + 3);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Torn shadow-moth wings, flapping from the shoulders.
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.scale(side, 1);
+      ctx.rotate(-0.06 - flap * 0.075);
+      const wing = ctx.createLinearGradient(18, -70, 178, 58);
+      wing.addColorStop(0, 'rgba(88, 28, 135, 0.96)');
+      wing.addColorStop(0.48, 'rgba(42, 16, 76, 0.94)');
+      wing.addColorStop(1, 'rgba(10, 4, 22, 0.92)');
+      ctx.fillStyle = wing;
+      ctx.strokeStyle = 'rgba(216, 180, 254, 0.72)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(24, -48);
+      ctx.bezierCurveTo(76, -104, 142, -128, 184, -118);
+      ctx.bezierCurveTo(158, -82, 166, -48, 146, -18);
+      ctx.bezierCurveTo(164, 4, 150, 34, 118, 42);
+      ctx.bezierCurveTo(126, 68, 96, 88, 66, 72);
+      ctx.bezierCurveTo(44, 48, 30, 4, 24, -48);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Membrane veins + glowing tears.
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.38)';
+      ctx.lineWidth = 1.6;
+      for (const vein of [[30, -42, 168, -108], [34, -24, 142, -28], [38, 2, 116, 38], [42, 28, 72, 66]]) {
+        ctx.beginPath();
+        ctx.moveTo(vein[0], vein[1]);
+        ctx.quadraticCurveTo((vein[0] + vein[2]) / 2, vein[1] - 18, vein[2], vein[3]);
+        ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(192, 132, 252, ${0.20 + pulse * 0.16})`;
+      ctx.beginPath();
+      ctx.ellipse(104, -48, 34, 17, -0.45, 0, Math.PI * 2);
+      ctx.ellipse(82, 18, 24, 12, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Flowing cape behind the legs.
+    const capeWave = Math.sin(time * 2.1 + boss.phase) * 8;
+    const cape = ctx.createLinearGradient(0, -30, 0, 150);
+    cape.addColorStop(0, '#2a1450');
+    cape.addColorStop(0.55, '#150a26');
+    cape.addColorStop(1, '#05020a');
+    ctx.fillStyle = cape;
+    ctx.strokeStyle = 'rgba(168, 85, 247, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-38, -34);
+    ctx.bezierCurveTo(-70, 28, -58 + capeWave, 96, -34, 148);
+    ctx.bezierCurveTo(-12, 118, 8, 132, 24, 152);
+    ctx.bezierCurveTo(58, 104, 66 - capeWave, 30, 42, -36);
+    ctx.bezierCurveTo(16, -18, -16, -18, -38, -34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Armoured legs in a hovering crouch, clawed feet.
+    for (const side of [-1, 1]) {
+      const kick = Math.sin(time * 2.2 + boss.phase + (side > 0 ? Math.PI : 0)) * 5;
+      ctx.strokeStyle = '#120722';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 21;
+      ctx.beginPath();
+      ctx.moveTo(side * 18, 48);
+      ctx.lineTo(side * 48, 88 + kick * 0.3);
+      ctx.lineTo(side * 38, 132 + kick);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.48)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(side * 14, 48);
+      ctx.lineTo(side * 43, 86 + kick * 0.3);
+      ctx.lineTo(side * 34, 128 + kick);
+      ctx.stroke();
+      // Knee plate + claws.
+      ctx.fillStyle = '#2a1450';
+      ctx.strokeStyle = 'rgba(216, 180, 254, 0.75)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(side * 48, 72 + kick * 0.3);
+      ctx.lineTo(side * 64, 92 + kick * 0.3);
+      ctx.lineTo(side * 46, 104 + kick * 0.3);
+      ctx.lineTo(side * 34, 88 + kick * 0.3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#e9d5ff';
+      ctx.lineWidth = 3;
+      for (const toe of [-9, 0, 9]) {
+        ctx.beginPath();
+        ctx.moveTo(side * 38 + toe * 0.5, 136 + kick);
+        ctx.lineTo(side * 44 + toe, 150 + kick);
+        ctx.stroke();
+      }
+    }
+
+    // Segmented armoured torso with a glowing cracked core.
+    const torso = ctx.createRadialGradient(-14, -34, 8, 0, 16, 82);
+    torso.addColorStop(0, '#4c1d95');
+    torso.addColorStop(0.45, '#21103d');
+    torso.addColorStop(1, '#07030f');
+    ctx.fillStyle = torso;
+    ctx.strokeStyle = 'rgba(216, 180, 254, 0.82)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-42, -42);
+    ctx.bezierCurveTo(-22, -58, 22, -58, 42, -42);
+    ctx.bezierCurveTo(50, -4, 38, 42, 18, 66);
+    ctx.bezierCurveTo(6, 76, -6, 76, -18, 66);
+    ctx.bezierCurveTo(-38, 42, -50, -4, -42, -42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(216, 180, 254, 0.30)';
+    ctx.lineWidth = 1.6;
+    for (const y of [-22, 2, 26, 48]) {
+      ctx.beginPath();
+      ctx.moveTo(-38 + Math.abs(y) * 0.18, y);
+      ctx.quadraticCurveTo(0, y + 12, 38 - Math.abs(y) * 0.18, y);
+      ctx.stroke();
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = `rgba(232, 121, 249, ${0.62 + pulse * 0.34})`;
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(11, 4);
+    ctx.lineTo(0, 28);
+    ctx.lineTo(-11, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = `rgba(232, 121, 249, ${0.45 + pulse * 0.3})`;
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(-18, -34);
+    ctx.moveTo(11, 4);
+    ctx.lineTo(30, -4);
+    ctx.moveTo(0, 28);
+    ctx.lineTo(-14, 48);
+    ctx.stroke();
+    ctx.restore();
+
+    // Pauldrons, arms and dripping claw hands.
+    for (const side of [-1, 1]) {
+      const reach = Math.sin(time * 1.9 + boss.phase + (side > 0 ? 1.2 : 0)) * 6;
+      ctx.strokeStyle = '#120722';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 19;
+      ctx.beginPath();
+      ctx.moveTo(side * 40, -34);
+      ctx.lineTo(side * 76, -8 + reach * 0.4);
+      ctx.lineTo(side * 96, 34 + reach);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.5)';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(side * 38, -40);
+      ctx.lineTo(side * 73, -14 + reach * 0.4);
+      ctx.lineTo(side * 93, 29 + reach);
+      ctx.stroke();
+      // Spiked pauldron.
+      ctx.fillStyle = '#2a1450';
+      ctx.strokeStyle = 'rgba(216, 180, 254, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(side * 28, -58);
+      ctx.lineTo(side * 62, -66);
+      ctx.lineTo(side * 76, -42);
+      ctx.lineTo(side * 58, -18);
+      ctx.lineTo(side * 32, -24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(side * 58, -62);
+      ctx.lineTo(side * 76, -88);
+      ctx.lineTo(side * 70, -48);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Claws + dripping darkness.
+      ctx.strokeStyle = '#e9d5ff';
+      ctx.lineWidth = 3.4;
+      for (const claw of [-14, -4, 7, 17]) {
+        ctx.beginPath();
+        ctx.moveTo(side * 96 + claw * 0.45, 38 + reach);
+        ctx.quadraticCurveTo(side * 104 + claw, 54 + reach, side * 98 + claw, 70 + reach);
+        ctx.stroke();
+      }
+      const drip = (time * 0.5 + (side > 0 ? 0.4 : 0)) % 1;
+      ctx.strokeStyle = `rgba(88, 28, 135, ${0.85 - drip * 0.5})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(side * 98, 66 + reach);
+      ctx.lineTo(side * 98, 82 + reach + drip * 22);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(168, 85, 247, ${0.8 - drip * 0.45})`;
+      ctx.beginPath();
+      ctx.ellipse(side * 98, 86 + reach + drip * 22, 2.6, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Horned mask, antennae, violet eyes and a toothy grin.
+    for (const side of [-1, 1]) {
+      ctx.strokeStyle = '#1d0b36';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(side * 12, -82);
+      ctx.quadraticCurveTo(side * 34, -112, side * 58, -118 + Math.sin(time * 3 + side) * 3);
+      ctx.stroke();
+      ctx.fillStyle = '#381c5a';
+      ctx.strokeStyle = 'rgba(216, 180, 254, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(side * 24, -72);
+      ctx.lineTo(side * 48, -108);
+      ctx.lineTo(side * 42, -58);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    const head = ctx.createRadialGradient(-10, -72, 5, 0, -48, 52);
+    head.addColorStop(0, '#5b21b6');
+    head.addColorStop(0.5, '#24103f');
+    head.addColorStop(1, '#07030f');
+    ctx.fillStyle = head;
+    ctx.strokeStyle = 'rgba(216, 180, 254, 0.92)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -88);
+    ctx.bezierCurveTo(30, -84, 40, -58, 32, -34);
+    ctx.bezierCurveTo(24, -14, 10, -6, 0, -6);
+    ctx.bezierCurveTo(-10, -6, -24, -14, -32, -34);
+    ctx.bezierCurveTo(-40, -58, -30, -84, 0, -88);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const side of [-1, 1]) {
+      const eye = ctx.createRadialGradient(side * 14, -52, 1, side * 14, -50, 12);
+      eye.addColorStop(0, '#ffffff');
+      eye.addColorStop(0.35, '#e879f9');
+      eye.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = eye;
+      ctx.beginPath();
+      ctx.ellipse(side * 14, -50, 9, 6, side * -0.32, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    // Grin with fangs.
+    ctx.fillStyle = '#fff7d6';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.65)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-17, -28);
+    ctx.quadraticCurveTo(0, -16, 17, -28);
+    ctx.quadraticCurveTo(10, -12, 0, -12);
+    ctx.quadraticCurveTo(-10, -12, -17, -28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(88, 28, 135, 0.75)';
+    for (const tooth of [-10, -3, 4, 11]) {
+      ctx.beginPath();
+      ctx.moveTo(tooth, -24 + Math.abs(tooth) * 0.18);
+      ctx.lineTo(tooth + 1, -16);
+      ctx.stroke();
+    }
+
+    if (boss.flash > 0) {
+      ctx.globalAlpha = boss.flash * 0.42;
+      ctx.fillStyle = '#ffd54f';
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 112, 128, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
   function drawBoss(boss, state, time) {
     // One HP segment per lantern left to light.
     const hp = Math.max(0, LANTERN.count - state.litCount);
@@ -1137,7 +1452,7 @@ export function createRenderer(canvas) {
     // 3px bob moved, so it read as stiff. It now sways and its aura
     // breathes; the HP bar below stays level (drawn outside the sway).
     ctx.save();
-    ctx.rotate(Math.sin(time * 0.9 + boss.phase) * (boss.kind === 'ratu' ? 0.045 : 0.12));
+    ctx.rotate(Math.sin(time * 0.9 + boss.phase) * 0.045);
     // ANDROID BUILD ONLY (v1.6.2) — round 2: a scale pulse reads even on a
     // circle (rotation alone is invisible on a round portrait).
     const breathe = 1 + 0.04 * Math.sin(time * 2 + boss.phase);
@@ -1149,97 +1464,22 @@ export function createRenderer(canvas) {
     ctx.beginPath();
     ctx.arc(0, 0, boss.r * 2.4, 0, Math.PI * 2);
     ctx.fill();
-    // ANDROID BUILD ONLY (v1.4.2) — the user's Dark Pekat artwork in a
-    // circle, like the character portraits (Ø220, as in the approved
-    // preview). The vector shadow below stays as the fallback until the
-    // image loads. Hitbox and behaviour are unchanged.
-    // v1.9.10 preview — the Spider Queen is no longer clipped into the
-    // portrait circle; drawSpiderQueen gives her the full animated
-    // silhouette. Dark Pekat keeps the user's circular artwork.
+    // v1.9.10 preview — both bosses are full animated silhouettes in
+    // play, scaled/shifted so crowns and horns clear the centred boss
+    // HUD even at the top of the bob. Their painted/SVG art remains on
+    // dawn and cutscene cards.
     const isRatu = boss.kind === 'ratu';
-    const bossImg = portraits.darkPekat;
-    const bossPortrait = !isRatu && portraitReady(bossImg);
-    if (isRatu) {
-      // Full silhouette, but scaled/shifted so her crown clears the
-      // centred boss HUD even at the top of her bob.
-      ctx.save();
-      ctx.translate(0, 38);
-      ctx.scale(0.8, 0.8);
-      drawSpiderQueen(boss, time);
-      ctx.restore();
-    } else if (bossPortrait) {
-      drawPortrait(bossImg, 0, 0, 220, 'rgba(128, 60, 220, 0.30)', 'rgba(169, 139, 255, 0.95)');
-      if (boss.flash > 0) {
-        ctx.globalAlpha = boss.flash * 0.5;
-        ctx.fillStyle = '#ffd54f';
-        ctx.beginPath();
-        ctx.arc(0, 0, 110, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      }
-    // ANDROID BUILD ONLY (v1.6.2) — round 4: the drop shadow is a dark
-    // band hugging the ring's outer edge, drawn AFTER the portrait so
-    // nothing covers it (the earlier disc, drawn before the portrait,
-    // faded to ~0.1 alpha where it peeked past the glow — invisible).
-    const bossShadow = ctx.createRadialGradient(0, 12, 0, 0, 12, 160);
-    bossShadow.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    bossShadow.addColorStop(0.68, 'rgba(0, 0, 0, 0)');
-    bossShadow.addColorStop(0.75, 'rgba(0, 0, 0, 0.5)');
-    bossShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = bossShadow;
-    ctx.beginPath();
-    ctx.arc(0, 12, 160, 0, Math.PI * 2);
-    ctx.fill();
-    } else {
-      // Body: a big jagged shadow, like a giant shade.
-      ctx.fillStyle = boss.flash > 0 ? '#3d2b5e' : '#171029';
-      ctx.beginPath();
-      const petals = 9;
-      for (let index = 0; index <= petals; index += 1) {
-        const angle = (index / petals) * Math.PI * 2;
-        const radius = boss.r * (1 + 0.1 * Math.sin(time * 3 + index * 2.3 + boss.phase));
-        const x = Math.cos(angle) * radius;
-        const y = Math.sin(angle) * radius * 0.82;
-        if (index === 0) ctx.moveTo(x, y);
-        else {
-          const previous = ((index - 1) / petals) * Math.PI * 2;
-          const cx = Math.cos(previous + 0.35) * radius * 1.4;
-          const cy = Math.sin(previous + 0.35) * radius * 1.4;
-          ctx.quadraticCurveTo(cx, cy, x, y);
-        }
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(169, 139, 255, 0.5)';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      // Two glowing red eyes, angry.
-      ctx.fillStyle = 'rgba(255, 90, 90, 0.95)';
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.ellipse(side * 19, -6, 7, 10, side * -0.3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.fillStyle = 'rgba(23, 16, 41, 0.95)';
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.arc(side * 19, -4, 2.6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      if (boss.flash > 0) {
-        ctx.globalAlpha = boss.flash * 0.5;
-        ctx.fillStyle = '#ffd54f';
-        ctx.beginPath();
-        ctx.arc(0, 0, boss.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      }
-    }
+    ctx.save();
+    ctx.translate(0, 52);
+    ctx.scale(0.78, 0.78);
+    if (isRatu) drawSpiderQueen(boss, time);
+    else drawDarkPekat(boss, time);
+    ctx.restore();
     ctx.restore();
     // HP bar under the boss (below the portrait when it is shown).
     const barW = 110;
     const barX = -barW / 2;
-    const barY = (isRatu ? 162 : bossPortrait ? 110 : boss.r) + 16;
+    const barY = 174 + 16;
     ctx.fillStyle = 'rgba(7, 14, 27, 0.7)';
     ctx.fillRect(barX - 3, barY - 3, barW + 6, 12);
     for (let index = 0; index < LANTERN.count; index += 1) {
