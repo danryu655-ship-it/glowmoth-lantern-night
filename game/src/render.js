@@ -145,6 +145,82 @@ function backgroundLayer() {
     ctx.ellipse(x, y, 30 + random() * 60, 4 + random() * 5, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  // v1.9.9 — Rule Game Rias, procedural geometry/variation + a 2D
+  // PBR-style material pass. Everything in this cached layer is baked
+  // once: no two stones, reeds or flowers share a silhouette, and each
+  // material gets its own roughness cue (matte stone, waxy petals,
+  // fibrous reeds) through highlight placement rather than flat fills.
+  for (let index = 0; index < 34; index += 1) {
+    const x = random() * W;
+    const y = 604 + random() * 104;
+    const rx = 7 + random() * 24;
+    const ry = rx * (0.28 + random() * 0.22);
+    const shade = 0.72 + random() * 0.5;
+    ctx.fillStyle = `rgba(${Math.round(16 * shade)}, ${Math.round(34 * shade)}, ${Math.round(48 * shade)}, 0.88)`;
+    ctx.beginPath();
+    ctx.moveTo(x - rx, y);
+    for (let point = 1; point <= 7; point += 1) {
+      const angle = Math.PI - (point / 7) * Math.PI;
+      const wobble = 0.82 + random() * 0.36;
+      ctx.lineTo(x + Math.cos(angle) * rx * wobble, y - Math.sin(angle) * ry * wobble);
+    }
+    ctx.lineTo(x + rx, y + ry * 0.35);
+    ctx.lineTo(x - rx, y + ry * 0.35);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = `rgba(190, 226, 238, ${(0.10 + random() * 0.14).toFixed(3)})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(x - rx * 0.18, y - ry * 0.42, rx * 0.58, ry * 0.34, -0.08, Math.PI * 1.08, Math.PI * 1.82);
+    ctx.stroke();
+  }
+  for (let index = 0; index < 58; index += 1) {
+    const x = random() * W;
+    const ground = 594 + random() * 118;
+    const height = 18 + random() * 54;
+    const lean = (random() - 0.5) * 30;
+    const flower = random() < 0.42;
+    ctx.strokeStyle = flower ? 'rgba(74, 132, 116, 0.72)' : 'rgba(48, 104, 96, 0.66)';
+    ctx.lineWidth = 1 + random() * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x, ground);
+    ctx.quadraticCurveTo(x + lean * 0.25, ground - height * 0.58, x + lean, ground - height);
+    ctx.stroke();
+    if (flower) {
+      const petals = 4 + Math.floor(random() * 3);
+      const size = 2.2 + random() * 3.4;
+      const warm = random() < 0.55;
+      for (let petal = 0; petal < petals; petal += 1) {
+        const angle = (petal / petals) * Math.PI * 2 + random() * 0.35;
+        ctx.fillStyle = warm ? 'rgba(255, 213, 132, 0.58)' : 'rgba(190, 225, 255, 0.52)';
+        ctx.beginPath();
+        ctx.ellipse(
+          x + lean + Math.cos(angle) * size,
+          ground - height + Math.sin(angle) * size * 0.72,
+          size,
+          size * 0.48,
+          angle,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255, 248, 214, 0.82)';
+      ctx.beginPath();
+      ctx.arc(x + lean, ground - height, Math.max(1, size * 0.36), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // Fine mineral/soil grain: baked once, so the meadow reads as a rough
+  // material instead of a smooth colour ramp.
+  for (let index = 0; index < 520; index += 1) {
+    const x = random() * W;
+    const y = 574 + random() * (H - 574);
+    const light = random() < 0.42;
+    ctx.fillStyle = light ? 'rgba(190, 235, 220, 0.055)' : 'rgba(0, 0, 0, 0.10)';
+    ctx.fillRect(x, y, 1 + random() * 2.4, 1);
+  }
   return layer;
 }
 
@@ -205,6 +281,63 @@ export function createRenderer(canvas) {
   // reads it so the player moth flies in its own colours.
   let character = 'luma';
 
+  // v1.9.9 — Rule Game Rias. Canvas has no literal GPU-particle or
+  // volumetric renderer, so the expensive-looking parts are cached
+  // sprites composited additively by the browser/GPU: one soft puff for
+  // clouds/mist, one glow dot for fireflies, ambient dust and burst
+  // particles. This replaces dozens of per-frame radial gradients.
+  function makeSoftSprite(size, stops) {
+    const sprite = document.createElement('canvas');
+    sprite.width = size;
+    sprite.height = size;
+    const sctx = sprite.getContext('2d');
+    const gradient = sctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    for (const [at, colour] of stops) gradient.addColorStop(at, colour);
+    sctx.fillStyle = gradient;
+    sctx.fillRect(0, 0, size, size);
+    return sprite;
+  }
+  const cloudSprite = makeSoftSprite(128, [
+    [0, 'rgba(226, 240, 255, 0.72)'],
+    [0.42, 'rgba(178, 205, 238, 0.34)'],
+    [0.78, 'rgba(126, 160, 214, 0.12)'],
+    [1, 'rgba(126, 160, 214, 0)'],
+  ]);
+  const glowSprite = makeSoftSprite(64, [
+    [0, 'rgba(255, 255, 244, 1)'],
+    [0.24, 'rgba(255, 238, 190, 0.72)'],
+    [0.62, 'rgba(143, 240, 208, 0.20)'],
+    [1, 'rgba(143, 240, 208, 0)'],
+  ]);
+  // Deterministic procedural variation: cloud puffs and ambient dust
+  // are generated once from a seed, so the sky has authored-looking
+  // variety without storing image assets or changing game state.
+  let fxSeed = 20261227;
+  const fxRandom = () => {
+    fxSeed = (fxSeed * 1664525 + 1013904223) >>> 0;
+    return fxSeed / 4294967296;
+  };
+  const cloudBanks = Array.from({ length: 6 }, (_, bank) => ({
+    x: fxRandom() * (W + 420) - 210,
+    y: 104 + bank * 24 + fxRandom() * 54,
+    depth: bank % 3,
+    speed: 3.2 + fxRandom() * 5.4,
+    puffs: Array.from({ length: 7 }, () => ({
+      dx: (fxRandom() - 0.5) * 250,
+      dy: (fxRandom() - 0.5) * 34,
+      size: 92 + fxRandom() * 150,
+      alpha: 0.34 + fxRandom() * 0.42,
+    })),
+  }));
+  const ambientDust = Array.from({ length: 46 }, () => ({
+    x: fxRandom() * W,
+    y: 96 + fxRandom() * 520,
+    phase: fxRandom() * Math.PI * 2,
+    drift: 5 + fxRandom() * 13,
+    size: 3.5 + fxRandom() * 8.5,
+    alpha: 0.10 + fxRandom() * 0.30,
+  }));
+
   function resize() {
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     const width = canvas.clientWidth || window.innerWidth;
@@ -248,27 +381,107 @@ export function createRenderer(canvas) {
       const x = 80 + ((index * 173 + Math.sin(time * speed + index) * 120) % (W - 160) + (W - 160)) % (W - 160);
       const y = 130 + ((index * 97 + Math.cos(time * speed * 0.8 + index * 1.7) * 90) % 420 + 420) % 420;
       const pulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * (1.2 + (index % 3) * 0.4) + index));
-      const radius = 6 + (index % 3) * 2.5;
-      const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
-      glow.addColorStop(0, `rgba(210, 255, 238, ${(0.42 * pulse).toFixed(3)})`);
-      glow.addColorStop(0.35, `rgba(143, 240, 208, ${(0.16 * pulse).toFixed(3)})`);
-      glow.addColorStop(1, 'rgba(143, 240, 208, 0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = `rgba(232, 255, 247, ${(0.7 * pulse).toFixed(3)})`;
+      const diameter = (12 + (index % 3) * 5) * (0.82 + pulse * 0.28);
+      ctx.globalAlpha = 0.52 * pulse;
+      ctx.drawImage(glowSprite, x - diameter / 2, y - diameter / 2, diameter, diameter);
+      ctx.globalAlpha = 0.72 * pulse;
+      ctx.fillStyle = '#e8fff7';
       ctx.beginPath();
       ctx.arc(x, y, 1.05, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
-    const mist = ctx.createLinearGradient(0, 500, 0, 610);
-    mist.addColorStop(0, 'rgba(18, 48, 80, 0)');
-    mist.addColorStop(1, 'rgba(18, 48, 80, 0.18)');
-    ctx.fillStyle = mist;
-    ctx.fillRect(0, 500, W, 110);
     void state;
+  }
+
+  // Atmospheric scattering, translated for a 2D night scene: a cool
+  // vertical air gradient, a warmer horizon band, and two very faint
+  // moonlight shafts. Alpha stays low so hazards and motes remain the
+  // brightest readable objects.
+  function drawAtmosphere(state, time) {
+    const air = ctx.createLinearGradient(0, 0, 0, H);
+    air.addColorStop(0, 'rgba(70, 116, 190, 0.10)');
+    air.addColorStop(0.42, 'rgba(52, 96, 150, 0.045)');
+    air.addColorStop(0.74, 'rgba(255, 196, 116, 0.035)');
+    air.addColorStop(1, 'rgba(8, 24, 42, 0.16)');
+    ctx.fillStyle = air;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const sway = Math.sin(time * 0.11) * 18 + (state.player.x - W / 2) * -0.018;
+    for (const shaft of [{ x: 350, width: 190, alpha: 0.045 }, { x: 820, width: 260, alpha: 0.032 }]) {
+      const beam = ctx.createLinearGradient(shaft.x + sway, 0, shaft.x + sway + 150, H);
+      beam.addColorStop(0, `rgba(190, 222, 255, ${shaft.alpha})`);
+      beam.addColorStop(0.72, `rgba(143, 240, 208, ${shaft.alpha * 0.42})`);
+      beam.addColorStop(1, 'rgba(143, 240, 208, 0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(shaft.x + sway, -20);
+      ctx.lineTo(shaft.x + sway + shaft.width, -20);
+      ctx.lineTo(shaft.x + sway + shaft.width + 170, H);
+      ctx.lineTo(shaft.x + sway + 80, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Volumetric clouds, 2D edition: overlapping soft puffs at three
+  // depths drift and parallax independently, giving the banks internal
+  // density instead of one flat translucent ellipse. Foreground mist
+  // uses the same sprite stretched along the meadow.
+  function drawVolumetricClouds(state, time, foreground = false) {
+    ctx.save();
+    ctx.globalCompositeOperation = foreground ? 'screen' : 'source-over';
+    if (foreground) {
+      for (let index = 0; index < 5; index += 1) {
+        const width = 430 + index * 74;
+        const travel = W + width;
+        const x = ((index * 337 + time * (7 + index * 2.2)) % travel) - width / 2;
+        const y = 548 + index * 25 + Math.sin(time * 0.18 + index * 1.7) * 7;
+        ctx.globalAlpha = 0.055 + index * 0.012;
+        ctx.drawImage(cloudSprite, x - width / 2, y - 34, width, 68 + index * 7);
+      }
+      ctx.restore();
+      return;
+    }
+    const playerDrift = state.player.x - W / 2;
+    for (const bank of cloudBanks) {
+      const depthScale = [0.72, 0.92, 1.14][bank.depth];
+      const travel = W + 620;
+      const baseX = ((bank.x + time * bank.speed) % travel + travel) % travel - 310
+        - playerDrift * (0.012 + bank.depth * 0.014);
+      for (const puff of bank.puffs) {
+        const size = puff.size * depthScale;
+        ctx.globalAlpha = puff.alpha * [0.30, 0.42, 0.55][bank.depth];
+        ctx.drawImage(
+          cloudSprite,
+          baseX + puff.dx * depthScale - size / 2,
+          bank.y + puff.dy * depthScale - size * 0.23,
+          size,
+          size * 0.46,
+        );
+      }
+    }
+    ctx.restore();
+  }
+
+  // GPU-particle look without gameplay state: deterministic ambient
+  // dust/spores drift through the light. Sprites keep this to 46 cheap
+  // drawImage calls; the burst system below uses the same glow sprite.
+  function drawAmbientParticles(state, time) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const playerDrift = (state.player.x - W / 2) * -0.008;
+    for (const dust of ambientDust) {
+      const x = (dust.x + Math.sin(time * 0.22 + dust.phase) * dust.drift + playerDrift + W) % W;
+      const y = dust.y + Math.cos(time * 0.17 + dust.phase * 1.31) * 13;
+      const pulse = 0.55 + 0.45 * Math.sin(time * 0.9 + dust.phase * 2.7);
+      ctx.globalAlpha = dust.alpha * pulse;
+      ctx.drawImage(glowSprite, x - dust.size / 2, y - dust.size / 2, dust.size, dust.size);
+    }
+    ctx.restore();
   }
 
   function drawLanterns(state, time, sparse = false) {
@@ -313,6 +526,18 @@ export function createRenderer(canvas) {
       ctx.moveTo(-2, 38);
       ctx.lineTo(-2, 168);
       ctx.stroke();
+      // PBR-style roughness cue: the post is brushed, weathered metal,
+      // so its highlight breaks into short deterministic scratches
+      // instead of one perfectly smooth CG stripe.
+      ctx.lineWidth = 0.8;
+      for (let scratch = 0; scratch < 7; scratch += 1) {
+        const y = 48 + scratch * 17 + ((index * 13 + scratch * 7) % 9);
+        ctx.strokeStyle = scratch % 2 ? 'rgba(190, 220, 235, 0.13)' : 'rgba(0, 0, 0, 0.24)';
+        ctx.beginPath();
+        ctx.moveTo(-2.6 + (scratch % 3), y);
+        ctx.lineTo(1.8 - (scratch % 2), y + 5 + (scratch % 4));
+        ctx.stroke();
+      }
       ctx.fillStyle = '#081019';
       ctx.beginPath();
       ctx.ellipse(0, 174, 16, 5, 0, 0, Math.PI * 2);
@@ -344,6 +569,27 @@ export function createRenderer(canvas) {
       ctx.lineTo(-17, 32);
       ctx.closePath();
       ctx.fill();
+      // Glass/paper material response: a narrow fresnel edge and a
+      // diagonal specular streak make the pane feel glossy when lit
+      // and merely satin when dark, without changing its silhouette.
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(-21, -28);
+      ctx.lineTo(21, -28);
+      ctx.lineTo(17, 32);
+      ctx.lineTo(-17, 32);
+      ctx.closePath();
+      ctx.clip();
+      const sheen = ctx.createLinearGradient(-24, -30, 18, 34);
+      sheen.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      sheen.addColorStop(0.42, `rgba(255, 255, 255, ${(0.05 + glow * 0.13).toFixed(3)})`);
+      sheen.addColorStop(0.55, 'rgba(255, 255, 255, 0)');
+      sheen.addColorStop(1, 'rgba(0, 0, 0, 0.13)');
+      ctx.fillStyle = sheen;
+      ctx.fillRect(-24, -32, 48, 68);
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.10 + glow * 0.20).toFixed(3)})`;
+      ctx.fillRect(-19, -27, 2, 57);
+      ctx.restore();
       if (glow > 0.01) {
         ctx.fillStyle = `rgba(255, 249, 220, ${(0.55 + 0.4 * glow).toFixed(3)})`;
         ctx.beginPath();
@@ -823,6 +1069,29 @@ export function createRenderer(canvas) {
       ctx.fill();
       ctx.strokeStyle = 'rgba(255, 249, 228, 0.3)';
       ctx.stroke();
+      // Iridescent wing material: fine veins plus a moving specular
+      // band, the 2D equivalent of a low-roughness PBR surface. The
+      // band follows the flap phase so the sheen feels attached to
+      // the wing instead of painted on the screen.
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.20)';
+      ctx.lineWidth = 0.65;
+      ctx.beginPath();
+      ctx.moveTo(3, -5);
+      ctx.quadraticCurveTo(17 * spread, -17, 29 * spread, -9);
+      ctx.moveTo(3, -2);
+      ctx.quadraticCurveTo(15 * spread, -6, 26 * spread, -2);
+      ctx.moveTo(3, 4);
+      ctx.quadraticCurveTo(13 * spread, 11, 19 * spread, 21);
+      ctx.stroke();
+      const sheenX = 8 + (0.5 + 0.5 * flap) * 17 * spread;
+      const wingSheen = ctx.createLinearGradient(sheenX - 7, -24, sheenX + 7, 18);
+      wingSheen.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      wingSheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.16)');
+      wingSheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = wingSheen;
+      ctx.beginPath();
+      ctx.ellipse(sheenX, -4, 5.5, 22, -0.35, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
     // Body, head, antennae.
@@ -941,15 +1210,30 @@ export function createRenderer(canvas) {
         ctx.fill();
         ctx.restore();
       } else if (particle.shape === 'streak') {
-        ctx.strokeStyle = particle.color;
-        ctx.lineWidth = Math.max(0.6, particle.size * 0.6);
+        // Motion-blurred spark: a tapered velocity streak, brighter at
+        // the head and transparent at the tail.
+        const tailX = particle.x - particle.vx * 0.055;
+        const tailY = particle.y - particle.vy * 0.055;
+        const streak = ctx.createLinearGradient(tailX, tailY, particle.x, particle.y);
+        streak.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        streak.addColorStop(1, particle.color);
+        ctx.strokeStyle = streak;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(0.7, particle.size * 0.72);
         ctx.beginPath();
-        ctx.moveTo(particle.x, particle.y);
-        ctx.lineTo(particle.x - particle.vx * 0.035, particle.y - particle.vy * 0.035);
+        ctx.moveTo(tailX, tailY);
+        ctx.lineTo(particle.x, particle.y);
         ctx.stroke();
       } else {
+        // Cached additive glow sprite: the GPU-particle look (soft
+        // falloff, bright core) at drawImage cost. The particle's own
+        // colour still tints the small core on top.
+        const diameter = Math.max(4, particle.size * (3.2 + alpha * 2.2));
+        ctx.globalAlpha = alpha * 0.78;
+        ctx.drawImage(glowSprite, particle.x - diameter / 2, particle.y - diameter / 2, diameter, diameter);
+        ctx.globalAlpha = alpha;
         ctx.beginPath();
-        ctx.arc(particle.x, particle.y, particle.size * alpha, 0, Math.PI * 2);
+        ctx.arc(particle.x, particle.y, Math.max(0.5, particle.size * alpha * 0.72), 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -1061,6 +1345,9 @@ export function createRenderer(canvas) {
       }
       ctx.drawImage(base, 0, 0);
     }
+    drawAtmosphere(state, time);
+    drawVolumetricClouds(state, time);
+    drawAmbientParticles(state, time);
     drawFireflies(state, time);
     drawLanterns(state, time, sparse);
     drawDew(state, time);
@@ -1073,7 +1360,27 @@ export function createRenderer(canvas) {
     if (state.boss) drawBoss(state.boss, state, time);
     drawBeam(state);
     drawFlare(state);
-    if (!hideMoth) drawMoth(state.player, time, { scale: 1.1 });
+    if (!hideMoth) {
+      // Motion blur: three fading afterimages along the velocity
+      // vector, only once the moth is genuinely fast. This is a
+      // render-only trail — position, collision and speed are
+      // untouched, and slow flight stays perfectly crisp.
+      const speed = Math.hypot(state.player.vx ?? 0, state.player.vy ?? 0);
+      if (speed > 170) {
+        const strength = clamp((speed - 170) / 260, 0, 1);
+        for (let ghost = 3; ghost >= 1; ghost -= 1) {
+          const lag = ghost * 0.018;
+          drawMoth({
+            ...state.player,
+            x: state.player.x - state.player.vx * lag,
+            y: state.player.y - state.player.vy * lag,
+            flap: state.player.flap - ghost * 0.55,
+            invuln: 0,
+          }, time, { scale: 1.1, alpha: (0.16 - ghost * 0.035) * strength, noFlicker: true });
+        }
+      }
+      drawMoth(state.player, time, { scale: 1.1 });
+    }
     if (!hideMoth) {
       if (state.lumi && state.lumiPos) drawCompanion(state.lumiPos, time);
       if (state.lulu && state.luluPos) drawCompanion(state.luluPos, time);
@@ -1083,6 +1390,7 @@ export function createRenderer(canvas) {
     if (!hideMoth && state.shield) drawShield(state, time);
     if (!hideMoth && state.shieldPop > 0) drawShieldPop(state);
     drawParticles(state);
+    drawVolumetricClouds(state, time, true);
     const vignette = ctx.createRadialGradient(W / 2, H / 2, 240, W / 2, H / 2, 760);
     vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
     vignette.addColorStop(0.72, 'rgba(0, 0, 0, 0.18)');
