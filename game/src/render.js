@@ -848,7 +848,7 @@ export function createRenderer(canvas) {
     // with dew beads catching the light.
     ctx.save();
     ctx.translate(sway * 0.35, Math.sin(time * 0.8 + boss.phase) * 2);
-    ctx.strokeStyle = 'rgba(216, 180, 254, 0.20)';
+    ctx.strokeStyle = 'rgba(216, 180, 254, 0.30)';
     ctx.lineWidth = 1;
     for (let spoke = 0; spoke < 12; spoke += 1) {
       const angle = (spoke / 12) * Math.PI * 2 + 0.18;
@@ -858,7 +858,7 @@ export function createRenderer(canvas) {
       ctx.stroke();
     }
     for (const ring of [58, 92, 128, 164]) {
-      ctx.strokeStyle = `rgba(192, 132, 252, ${0.16 - ring / 1400})`;
+      ctx.strokeStyle = `rgba(192, 132, 252, ${0.25 - ring / 1100})`;
       ctx.beginPath();
       for (let point = 0; point <= 24; point += 1) {
         const angle = (point / 24) * Math.PI * 2 + 0.18;
@@ -1160,7 +1160,13 @@ export function createRenderer(canvas) {
     const bossImg = portraits.darkPekat;
     const bossPortrait = !isRatu && portraitReady(bossImg);
     if (isRatu) {
+      // Full silhouette, but scaled/shifted so her crown clears the
+      // centred boss HUD even at the top of her bob.
+      ctx.save();
+      ctx.translate(0, 38);
+      ctx.scale(0.8, 0.8);
       drawSpiderQueen(boss, time);
+      ctx.restore();
     } else if (bossPortrait) {
       drawPortrait(bossImg, 0, 0, 220, 'rgba(128, 60, 220, 0.30)', 'rgba(169, 139, 255, 0.95)');
       if (boss.flash > 0) {
@@ -1233,7 +1239,7 @@ export function createRenderer(canvas) {
     // HP bar under the boss (below the portrait when it is shown).
     const barW = 110;
     const barX = -barW / 2;
-    const barY = (isRatu ? 150 : bossPortrait ? 110 : boss.r) + 16;
+    const barY = (isRatu ? 162 : bossPortrait ? 110 : boss.r) + 16;
     ctx.fillStyle = 'rgba(7, 14, 27, 0.7)';
     ctx.fillRect(barX - 3, barY - 3, barW + 6, 12);
     for (let index = 0; index < LANTERN.count; index += 1) {
