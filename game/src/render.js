@@ -1470,10 +1470,16 @@ export function createRenderer(canvas) {
     // dawn and cutscene cards.
     const isRatu = boss.kind === 'ratu';
     ctx.save();
-    ctx.translate(0, 52);
-    ctx.scale(0.78, 0.78);
-    if (isRatu) drawSpiderQueen(boss, time);
-    else drawDarkPekat(boss, time);
+    if (isRatu) {
+      ctx.translate(0, 52);
+      ctx.scale(0.78, 0.78);
+      drawSpiderQueen(boss, time);
+    } else {
+      // Dark Pekat's wingtips reach higher, so he sits a touch lower.
+      ctx.translate(0, 58);
+      ctx.scale(0.76, 0.76);
+      drawDarkPekat(boss, time);
+    }
     ctx.restore();
     ctx.restore();
     // HP bar under the boss (below the portrait when it is shown).
